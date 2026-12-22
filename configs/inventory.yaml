@@ -1,0 +1,27 @@
+# M5 has no stock, supplier or cost records. Every value here is an ASSUMPTION used for
+# simulation. The website shows them as such and lets the user replace them.
+assumptions:
+  lead_time_days: 7
+  lead_time_std: 2
+  service_level: 0.95
+  order_cost: 2.0            # USD per product per order
+  unit_cost_share: 0.70      # product cost as a share of the selling price
+  holding_rate: 0.25         # yearly holding cost as a share of product cost
+  stockout_penalty_share: 0.10  # extra cost per lost sale, on top of the lost margin
+
+# The policy comparison is repeated with these changes to see whether its result holds.
+sensitivity:
+  Longer lead time (14 days): {lead_time_days: 14, lead_time_std: 3}
+  Cheaper stockouts (no extra penalty): {stockout_penalty_share: 0.0}
+  Costlier stockouts (50% penalty): {stockout_penalty_share: 0.50}
+  Higher order cost (USD 5): {order_cost: 5.0}
+
+risk:
+  overstock_cover_days: 90
+  reorder_soon_days: 7
+  dead_stock_days: 90
+  slow_units_per_week: 1.0
+
+classification:
+  abc: [0.80, 0.95]          # cumulative revenue share
+  xyz: [0.50, 1.00]          # coefficient of variation of weekly demand
