@@ -2,18 +2,58 @@
 
 Retail demand forecasting and inventory decision support, built on the M5 Walmart dataset.
 
-DemandIQ aims to go beyond predicting sales: compare forecasting models, estimate demand
-uncertainty, recommend replenishment quantities and test inventory policies by simulated
-cost. It is built in stages, see the [roadmap](docs/roadmap.md).
+DemandIQ goes beyond predicting sales: it compares forecasting models, states how uncertain
+demand is, recommends what to order and tests stock policies by simulated cost.
+
+Live site: https://demand-iq-theta.vercel.app
+
+Picking the project up again? Start with the [handover](docs/handover.md).
 
 ## What works today
 
-- Reproducible ingestion of the real M5 files: 3,049 products, 10 stores and
-  58.3 million daily rows.
-- Validation that stops on ambiguous data rather than guessing, plus a data quality report.
-- A website overview of real historical sales by store, category and period.
+- **Demand intelligence.** Forecasts for 7, 14, 30 and 60 days for 30,490 products in stores,
+  with P50, P80, P90 and 90% ranges. Seven single models and an ensemble compared by
+  backtesting on real sales.
+- **Inventory intelligence.** Stock risk, reorder points, safety stock, order quantities and a
+  purchasing budget, all recalculated in the browser when assumptions change.
+- **Financial intelligence.** Four stock policies replayed on real sales, by simulated cost.
+- **Data check.** Validates a sales CSV in the browser without sending it anywhere.
 
-Forecasting, inventory and simulation are not built yet, so no model results are claimed.
+## Results
+
+Final test: the last 60 days of sales, which no modelling choice used. Error is WAPE, the
+total absolute error as a share of sales; lower is better.
+
+| Model | One product in one store | RMSSE | All sales together |
+|---|---|---|---|
+| LightGBM (chosen) | 75.1% | 0.812 | 5.0% |
+| XGBoost | 75.2% | 0.812 | |
+| Exponential smoothing | 75.9% | 0.822 | |
+| Ensemble | 76.1% | 0.814 | |
+| Moving average | 77.9% | 0.834 | 13.6% |
+| LSTM | 80.1% | 0.836 | |
+
+Single products are hard to predict because 64% of days have no sale, and there the gain over
+simple methods is small. Exponential smoothing even beats LightGBM on MASE (1.224 against
+1.279). The clear gain is on combined sales. ARIMA and SARIMA ran on a 200-series sample and
+did not beat LightGBM on RMSSE.
+
+The 90% ranges for one product in one store held 90% to 91% of test outcomes. P80 held 74% to
+79%, so it runs slightly low, most at 60 days. The range method was corrected once after its
+first test results had been seen, so these coverage figures are not fully independent.
+
+**Simulated** cost of four stock policies over 22 weeks of real sales, with assumed lead times
+and costs:
+
+| Policy | Total cost | Demand met |
+|---|---|---|
+| Traditional | $667,684 | 96.8% |
+| Forecast-based | $601,676 | 97.6% |
+| Uncertainty-aware | $541,916 | 98.5% |
+| Cost-aware | $524,907 | 98.7% |
+
+Cost-aware stayed cheapest under all four alternative assumption sets, by 12% to 37%
+against traditional. These figures compare policies; they are not achieved savings.
 
 ## Setup
 
@@ -40,10 +80,27 @@ can instead place the Kaggle files `sales_train_validation.csv`, `calendar.csv` 
 `sell_prices.csv` in `data/raw/m5/`. Raw files are never modified, and data stays out of
 Git. Fields are explained in the [data dictionary](docs/data_dictionary.md).
 
+## Train and evaluate
+
+Run in this order after ingestion. Results go to `models/`, which stays out of Git.
+
+```powershell
+python -m pip install -r requirements-lstm.txt
+python -m scripts.backtest
+python -m scripts.evaluate
+python -m scripts.forecast
+python -m scripts.simulate_inventory
+python -m scripts.export_forecasts
+```
+
+`scripts.tune_lightgbm` repeats the parameter search saved in `configs/lightgbm_tuned.json`.
+On an 8-core laptop the whole sequence takes roughly 10 minutes.
+
 ## Website
 
-Requires Node.js 22 or later. The page reads `web/data/overview.json`, which is included,
-so it runs without downloading M5. Refresh that file with `python -m scripts.export_web`.
+Requires Node.js 22 or later. The pages read result files in `web/data` and
+`web/public/data`. They are committed because Vercel builds from Git, so the site runs
+without downloading M5. `scripts.export_web` and `scripts.export_forecasts` refresh them.
 
 ```powershell
 cd web
@@ -58,24 +115,26 @@ Then open http://localhost:3000. On Vercel, set the project's Root Directory to 
 ```powershell
 python -m pytest
 ruff check .
+cd web
+npm test
 ```
 
 ## Structure
 
 | Folder | Purpose |
 |---|---|
-| `configs/` | Dataset settings |
-| `src/` | Python logic. `preprocessing/` and `analytics/` are in use; other folders await their stage |
+| `configs/` | Dataset, forecasting and inventory settings |
+| `src/` | Python logic: preprocessing, forecasting, optimization, simulation, analytics |
 | `web/` | Next.js website |
 | `scripts/` | Commands you run |
 | `api/`, `database/` | Planned FastAPI service and PostgreSQL models |
 | `tests/` | Automated tests |
-| `docs/` | Roadmap and data dictionary |
+| `docs/` | Handover, roadmap and data dictionary |
 
 ## Data limits
 
 M5 has no stock levels, stockouts, supplier data or product costs. Results that depend on
-them will be labelled as simulations or user inputs.
+them are labelled as simulated or come from assumptions you can change.
 
 Data: M5 Forecasting competition, provided by Walmart and hosted by the University of
 Nicosia on Kaggle. Check the competition rules before any commercial use.

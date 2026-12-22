@@ -1,28 +1,35 @@
 # Roadmap
 
-| Stage | Scope | Status |
-|---|---|---|
-| 1 | Repository, environment and ingestion pipeline | Done |
-| 2 | Exploratory analysis | Next |
-| 3 | Feature engineering with leakage checks | Planned |
-| 4 | Baselines: moving average, exponential smoothing, ARIMA, SARIMA | Planned |
-| 5 | XGBoost, LightGBM, LSTM and ensemble | Planned |
-| 6 | Rolling-origin evaluation and SHAP explanations | Planned |
-| 7 | Quantile and conformal prediction intervals | Planned |
-| 8 | Safety stock, reorder point, EOQ and replenishment | Planned |
-| 9 | Inventory simulation and policy cost comparison | Planned |
-| 10 | What-if scenarios | Planned |
-| 11 | Interactive dashboard | Started early: overview page |
-| 12 | FastAPI and PostgreSQL | Planned |
-| 13 | Anomaly detection, monitoring and drift | Planned |
-| 14 | Full test suite, CI, Docker and deployment | Planned |
+DemandIQ is a decision platform, not only a sales predictor: it forecasts demand, states how
+uncertain that forecast is, recommends an inventory decision and estimates its cost.
 
-ABC-XYZ classification, supplier intelligence, store transfers and the assistant follow
-once the forecasts and inventory engine they depend on exist.
+| Milestone | Scope | Status |
+|---|---|---|
+| 1. Forecasting foundation | M5 loader, validation, browser data check, baselines, LightGBM, 7 to 60 day forecasts, backtests | Done. Forecasting uploaded data on a server needs the API |
+| 2. Uncertainty | P50, P80, P90, prediction intervals, quantile score, calibration report | Done |
+| 3. Cost-aware inventory | Reorder advice, safety stock, service level, purchasing budget, cost simulator, policy comparison | Done, on simulated stock |
+| 4. Research | Supplier lead-time risk, new-product forecasts, explained recommendations (SHAP) | Next |
+| 5. Decision website | Scenario simulator, supplier insights, decision tracker, PDF reports | Started: seven analysis pages and CSV exports |
+| 6. Pilot readiness | FastAPI, PostgreSQL, accounts, store separation, audit history, Docker, CI | Planned |
+
+Monitoring, anomaly detection, store transfers and the assistant follow milestone 4.
+
+## Needs real retailer data
+
+M5 cannot support these honestly, so they wait for a retailer's own records:
+
+- **Demand lost to stockouts.** Needs daily stock or shelf availability. In M5 a zero may
+  mean no demand or an empty shelf, and nothing tells them apart.
+- **Supplier lead-time analysis.** Needs order and delivery dates.
+- **Whether decisions worked.** Needs a record of decisions and what happened next.
 
 ## Decisions
 
 - **Next.js on Vercel instead of Streamlit.** Streamlit needs a server that stays running,
-  which Vercel does not provide. Models and the API stay in Python.
-- **No invented numbers.** Every figure comes from data, a trained model or a labelled
-  simulation. Sections without results yet say so.
+  which Vercel does not provide. Models stay in Python.
+- **Model chosen on RMSSE.** Most products sell on few days. MAE and WAPE then reward
+  forecasts that are too low, which would empty shelves.
+- **Website results are committed.** `web/data` and `web/public/data` hold the published
+  figures because Vercel builds from Git. Raw data, trained models and backtests are not.
+- **Inventory maths exists twice.** Python runs the simulation; TypeScript lets people change
+  assumptions instantly. `web/tests` checks they agree on all 30,490 products in stores.

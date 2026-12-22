@@ -41,3 +41,15 @@ One row per item, store and day.
 Stock levels, stockouts, supplier lead times, product costs and promotions flags are not
 recorded. Any inventory or cost result must therefore be labelled as a simulation or
 based on values the user provides.
+
+## Website product files (`web/public/data/items/`)
+
+One JSON file per store, plus `ALL.json`. Each field is a list in the same product order.
+
+| Field | Meaning |
+|---|---|
+| expected | Forecast units over the next 7, 14, 30 and 60 days |
+| p50, p80, p90 | Demand should stay at or below this level 50%, 80% or 90% of the time |
+| lower, upper | 90% range |
+| price | Last known price in USD |
+| onHand, onOrder | **Simulated** stock and incoming units, per store only |
