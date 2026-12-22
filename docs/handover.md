@@ -1,7 +1,8 @@
 # Handover
 
 Written 2026-12-22 so that work can resume without the original chat. To resume, open this
-repository and read this file, then the [README](../README.md) and [roadmap](roadmap.md).
+repository and read this file, then the [README](../README.md),
+[roadmap](roadmap.md) and the owner's full [project plan](project_plan.md).
 
 ## Goal
 
@@ -26,6 +27,10 @@ monitoring, assistant, API and database.
 Results are in the [README](../README.md#results). LightGBM was chosen, and the cost-aware
 policy was cheapest in every simulated case.
 
+Open items inside modules A to G: a product filter and demand distribution chart on the
+overview, PDF reports, a written data exploration, and separate Store Analytics and Settings
+pages. Store and category filters exist on the other pages.
+
 ## How evaluation works
 
 - Forecasts are direct: every sales feature looks back from the forecast origin, and tests
@@ -43,6 +48,8 @@ policy was cheapest in every simulated case.
 
 - M5 has no stock, supplier or cost data. Stock levels and costs are simulated from the
   assumptions in `configs/inventory.yaml`. They are not savings anyone achieved.
+- The range method was corrected after its first test results had been seen, so coverage on the
+  final test is not fully independent. P80 runs slightly low.
 - Fixed daily range bands for store totals are learned from few past periods.
 - Product totals over all stores use their own calibration.
 - The simulation reviews stock with lost sales, and lead times are assumed, not observed.
@@ -56,6 +63,11 @@ policy was cheapest in every simulated case.
 - Keep raw data, secrets and trained models out of Git.
 - Explain a milestone before building it, test it, update the README, commit clearly.
 - Ask before updating `main`, since that publishes the site.
+
+## Design
+
+Dark navy and white with one violet accent, rounded cards, and green, amber and red only for
+status, always with an icon and label. Charts have a legend, tooltip or table.
 
 ## Next
 
