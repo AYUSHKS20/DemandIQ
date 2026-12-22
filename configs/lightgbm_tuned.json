@@ -1,0 +1,13 @@
+{
+  "fold_offset": 240,
+  "trials": 14,
+  "rmsse_default": 0.70305,
+  "rmsse_best": 0.69908,
+  "params": {
+    "num_leaves": 61,
+    "learning_rate": 0.09165192671748555,
+    "min_data_in_leaf": 77,
+    "feature_fraction": 0.7667053214528946,
+    "tweedie_variance_power": 1.4984203876575006
+  }
+}

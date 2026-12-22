@@ -1,0 +1,25 @@
+# Forecasting and backtest settings. Offsets count days back from the last sales day.
+horizon: 60
+report_horizons: [7, 14, 30, 60]
+history_days: 1000
+
+# Each fold trains only on data up to its cutoff, then forecasts the next 60 days.
+tuning_offset: 240                   # hyperparameters and simulation calibration only
+validation_offsets: [180, 150, 120]  # used to choose the model
+test_offset: 60                      # never used for any choice; reported as the result
+
+training_rows: 1500000
+quantile_rows: 900000
+quantiles: [0.05, 0.5, 0.8, 0.9, 0.95]  # lowest, median, then upper levels
+panel_series: 200                    # sample on which ARIMA and SARIMA are affordable
+seed: 7
+
+lightgbm:
+  objective: tweedie
+  tweedie_variance_power: 1.1
+  num_leaves: 63
+  learning_rate: 0.08
+  min_data_in_leaf: 200
+  feature_fraction: 0.8
+  lambda_l2: 1.0
+rounds: 250
