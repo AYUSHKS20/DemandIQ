@@ -1,8 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Bars, Columns } from "@/components/Bars";
 import { TrendChart } from "@/components/TrendChart";
+import { Kpi, storeName } from "@/components/ui";
+import { forecast, HORIZONS, modelName, sum } from "@/lib/forecast";
+import models from "@/data/models.json";
+import { inventoryInfo } from "@/lib/items";
 import {
   ALL, categories, categoryName, compact, formatDate, full, type Metric, overview, percent,
   periodTotal, topProducts, weekdayAverages, weeklyTotals,
@@ -27,23 +32,27 @@ function Change({ value }: { value: number | null }) {
   );
 }
 
-function toggleTheme() {
-  const root = document.documentElement;
-  const next = root.dataset.theme === "dark" ? "light" : "dark";
-  root.dataset.theme = next;
-  try {
-    localStorage.setItem("theme", next);
-  } catch {
-    // Storage can be blocked; the theme then lasts for this visit only.
-  }
-}
-
 export function Overview() {
   const [store, setStore] = useState(ALL);
   const [category, setCategory] = useState(ALL);
   const [weeks, setWeeks] = useState(52);
   const [metric, setMetric] = useState<Metric>("revenue");
   const [asTable, setAsTable] = useState(false);
+  const [horizon, setHorizon] = useState(30);
+
+  const ahead = forecast.groups[store][category];
+  const expected = sum(ahead.expected.slice(0, horizon));
+  const counts = Object.entries(inventoryInfo.counts as Record<string, Record<string, Record<string, number>>>)
+    .filter(([id]) => store === ALL || id === store)
+    .flatMap(([, groups]) => Object.entries(groups).filter(([id]) => category === ALL || id === category).map(([, c]) => c));
+  const total = (key: string) => sum(counts.map((c) => c[key]));
+  const urgent = inventoryInfo.urgent
+    .filter((row) => (store === ALL || row.store === store) && (category === ALL || row.item.startsWith(category)))
+    .slice(0, 8);
+  const scores = models.testWapeByLevel as Record<string, Record<string, number>>;
+  const level = store === ALL ? (category === ALL ? "total" : "category") : category === ALL ? "store" : "store_category";
+  const where = store === ALL ? "" : ` in ${storeName(store)}`;
+  const count = (key: string) => full(total(key), "units");
 
   const revenue = weeklyTotals(store, category, "revenue");
   const units = weeklyTotals(store, category, "units");
@@ -80,7 +89,6 @@ export function Overview() {
           <h1>Overview</h1>
           <p>Walmart sales, {formatDate(shownWeeks[0])} to {formatDate(overview.lastDay)}</p>
         </div>
-        <button className="secondary" onClick={toggleTheme}>Switch theme</button>
       </header>
 
       <div className="filters">
@@ -119,6 +127,32 @@ export function Overview() {
       </section>
       <p className="note">Changes compare with the same number of weeks immediately before.</p>
 
+      <div className="section-head">
+        <h2>What comes next</h2>
+        <fieldset>
+          <legend className="hidden">Days ahead</legend>
+          {HORIZONS.map((days) => <button key={days} aria-pressed={days === horizon} onClick={() => setHorizon(days)}>{days} days</button>)}
+        </fieldset>
+      </div>
+      <section className="kpis" aria-label="Forecast and stock risk">
+        <Kpi label="Forecast demand" value={`${compact(expected, "units")} units`} note={<Link href="/forecasting">See the forecast</Link>} />
+        <Kpi label="Daily error, combined sales" value={`${(scores[models.winner][level] * 100).toFixed(1)}%`} note={<Link href="/models">{modelName(models.winner)}, tested on unseen sales; single products vary more</Link>} />
+        <Kpi label="At stockout risk, simulated" value={full(total("Critical") + total("High"), "units")} note={<Link href="/inventory">{count("Critical")} critical</Link>} />
+        <Kpi label="Stock value, simulated" value={compact(total("stockValue"), "revenue")} note={`${count("overstocked")} products with excess`} />
+      </section>
+      {urgent.length > 0 && (
+        <section className="card spaced">
+          <h2>Most urgent products</h2>
+          <p className="muted">Highest weekly sales among products at critical risk. Stock is simulated because M5 does not record it.</p>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Product</th><th>Store</th><th className="number">On hand</th><th className="number">On order</th><th className="number">Expected, 7 days</th><th className="number">Order now</th></tr></thead>
+            <tbody>{urgent.map((row) => (
+              <tr key={row.store + row.item}><td>{row.item}</td><td>{storeName(row.store)}</td><td className="number">{full(row.onHand, "units")}</td><td className="number">{full(row.onOrder, "units")}</td><td className="number">{full(row.next7, "units")}</td><td className="number">{row.order ? full(row.order, "units") : "Already ordered"}</td></tr>
+            ))}</tbody>
+          </table></div>
+        </section>
+      )}
+      <div className="section-head"><h2>Sales so far</h2></div>
       <section className="card">
         <div className="card-head">
           <h2>{metricName} by week</h2>
@@ -171,9 +205,13 @@ export function Overview() {
           </div>
         </section>
         <section className="card">
-          <h2>Forecasts and inventory risk</h2>
-          <p>No model has been trained yet, so there are no predictions to show. Forecasts will appear here once models have been tested against past sales.</p>
-          <p>M5 does not record stock levels. Inventory results will be simulations and labelled that way.</p>
+          <h2>Alerts</h2>
+          <ul className="alerts">
+            <li><b>{count("rising")}</b> products selling well above normal{where}</li>
+            <li><b>{count("falling")}</b> products selling well below normal{where}</li>
+            <li><b>{count("noRecentSales")}</b> products with no sales in 90 days or more{where}</li>
+          </ul>
+          <p className="muted">From real sales to {formatDate(inventoryInfo.asOf)}. A product counts once per store.</p>
           <h3>Data checks</h3>
           <dl>
             <div><dt>Daily rows checked</dt><dd>{full(overview.quality.rows, "units")}</dd></div>

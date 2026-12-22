@@ -6,7 +6,7 @@ import { compact, formatDate, full, type Metric } from "@/lib/overview";
 const HEIGHT = 280;
 const PAD = { top: 16, right: 16, bottom: 28, left: 56 };
 
-function niceTicks(max: number): number[] {
+export function niceTicks(max: number): number[] {
   const rough = max / 4 || 1;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map((n) => n * power).find((n) => n >= rough)!;

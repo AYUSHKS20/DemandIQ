@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { Sidebar } from "@/components/Sidebar";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "DemandIQ | Demand forecasting and inventory intelligence",
-  description: "Retail demand analytics built on the M5 Walmart dataset.",
+  title: { default: "DemandIQ | Demand forecasting and inventory intelligence", template: "%s | DemandIQ" },
+  description: "Tested demand forecasts and simulated inventory decisions, built on the M5 Walmart dataset.",
 };
 
 // Runs before first paint so the saved or system theme never flashes.
@@ -16,7 +17,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <div className="shell">
+          <Sidebar />
+          <main>{children}</main>
+        </div>
+      </body>
     </html>
   );
 }
