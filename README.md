@@ -11,6 +11,7 @@ cost. It is built in stages, see the [roadmap](docs/roadmap.md).
 - Reproducible ingestion of the real M5 files: 3,049 products, 10 stores and
   58.3 million daily rows.
 - Validation that stops on ambiguous data rather than guessing, plus a data quality report.
+- A website overview of real historical sales by store, category and period.
 
 Forecasting, inventory and simulation are not built yet, so no model results are claimed.
 
@@ -39,6 +40,19 @@ can instead place the Kaggle files `sales_train_validation.csv`, `calendar.csv` 
 `sell_prices.csv` in `data/raw/m5/`. Raw files are never modified, and data stays out of
 Git. Fields are explained in the [data dictionary](docs/data_dictionary.md).
 
+## Website
+
+Requires Node.js 22 or later. The page reads `web/data/overview.json`, which is included,
+so it runs without downloading M5. Refresh that file with `python -m scripts.export_web`.
+
+```powershell
+cd web
+npm install
+npm run dev
+```
+
+Then open http://localhost:3000. On Vercel, set the project's Root Directory to `web`.
+
 ## Tests
 
 ```powershell
@@ -51,7 +65,8 @@ ruff check .
 | Folder | Purpose |
 |---|---|
 | `configs/` | Dataset settings |
-| `src/` | Python logic. `preprocessing/` is in use; other folders await their stage |
+| `src/` | Python logic. `preprocessing/` and `analytics/` are in use; other folders await their stage |
+| `web/` | Next.js website |
 | `scripts/` | Commands you run |
 | `api/`, `database/` | Planned FastAPI service and PostgreSQL models |
 | `tests/` | Automated tests |
