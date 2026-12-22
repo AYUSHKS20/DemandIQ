@@ -1,0 +1,3 @@
+# Only needed for the LSTM experiments (Stage 5).
+-r requirements.txt
+torch==2.16.0

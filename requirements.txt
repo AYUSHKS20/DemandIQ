@@ -1,0 +1,29 @@
+# Python 3.11. Install: python -m pip install -r requirements.txt
+
+# Data and pipeline
+pandas==3.1.2
+numpy==2.4.6
+pyarrow==26.0.1
+pyyaml==6.0.5
+
+# Analysis, forecasting and explainability
+matplotlib==3.11.2
+seaborn==0.13.2
+scikit-learn==1.9.1
+statsmodels==0.15.0
+xgboost==3.2.0
+lightgbm==4.7.0
+shap==0.51.0
+optuna==5.1.0
+
+# API and database
+fastapi==0.168.4
+uvicorn==0.58.0
+pydantic==2.14.4
+sqlalchemy==2.1.10
+psycopg[binary]==3.3.10
+
+# Tests and code quality
+pytest==9.2.0
+httpx==0.29.0
+ruff==0.17.8

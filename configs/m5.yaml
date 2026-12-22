@@ -1,0 +1,14 @@
+# M5 Walmart dataset. Relative paths are resolved from the repository root.
+raw_dir: data/raw/m5
+processed_dir: data/processed/m5
+report_dir: reports
+
+files:
+  sales: sales_train_validation.csv
+  calendar: calendar.csv
+  prices: sell_prices.csv
+
+# Public mirror of the Kaggle competition files. The checksum pins the exact copy.
+download:
+  url: https://github.com/Nixtla/m5-forecasts/raw/main/datasets/m5.zip
+  sha256: cc704ba15d6802f8262e6ec7d4c6041e4ad6366a94365e8c84f721e450eed774
