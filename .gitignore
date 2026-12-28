@@ -18,6 +18,7 @@ __pycache__/
 # Datasets and generated artifacts (folders are kept through .gitkeep)
 data/raw/*
 data/processed/*
+data/workspace/
 models/*
 reports/*
 !data/raw/.gitkeep

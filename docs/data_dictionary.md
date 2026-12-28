@@ -36,6 +36,20 @@ One row per item, store and day.
 | item_id, dept_id, cat_id | Product, its department and its category |
 | store_id, state_id | Store and its state |
 
+## Prepared business sales (`data/workspace/files/<version>/sales.parquet`)
+
+Produced by `python -m scripts.prepare_sales`. One row per product, store and date. Optional
+fields appear only when the file has them.
+
+| Field | Meaning |
+|---|---|
+| date, product, store | Store is `MAIN` when the file has no store column |
+| units | Units sold |
+| units_source | `observed` from the file, or `assumed_zero` for a gap the user said means no sale |
+| is_outlier | Units far above the product's usual sales. Flagged, not changed |
+| price, promotion, on_hand, stockout, supplier, order_date, delivery_date | Optional. Empty when missing or impossible |
+| source_rows | Rows added together, only when repeated rows were combined |
+
 ## Not in this dataset
 
 Stock levels, stockouts, supplier lead times, product costs and promotions flags are not

@@ -1,0 +1,19 @@
+# Checks a business's dataset must pass before a model may train on it. These limits are
+# judgement calls, not facts from the data. Change them here, not in the code.
+readiness:
+  # Shares below fail_below stop training; shares below warn_below only warn.
+  fail_below: 0.50
+  warn_below: 0.95
+  # Periods of history a product needs. Daily: a 30-day forecast plus 30 days to test it on.
+  min_history: {daily: 60, weekly: 26, monthly: 24}
+
+seasonality:
+  # A pattern counts only if chance is an unlikely explanation and it explains enough.
+  # Between the two p-values it is reported as possible.
+  max_p_value: 0.01
+  possible_p_value: 0.05
+  min_strength: 0.10
+  min_weeks: 8      # for a pattern within the week
+  # For a pattern within the year. Six months at each end only serve to find the normal level,
+  # so this leaves every month of the year seen twice.
+  min_months: 36

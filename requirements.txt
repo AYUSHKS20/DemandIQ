@@ -4,6 +4,7 @@
 pandas==3.1.2
 numpy==2.4.6
 pyarrow==26.0.1
+openpyxl==3.1.5
 pyyaml==6.0.5
 
 # Analysis, forecasting and explainability
@@ -19,6 +20,7 @@ optuna==5.1.0
 # API and database
 fastapi==0.168.4
 uvicorn==0.58.0
+python-multipart==0.0.37
 pydantic==2.14.4
 sqlalchemy==2.1.10
 psycopg[binary]==3.3.10

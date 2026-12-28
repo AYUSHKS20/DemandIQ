@@ -178,6 +178,7 @@ def test_calendar_extension_follows_the_monthly_snap_pattern():
 
 
 def test_lstm_training_never_uses_sales_after_the_cutoff(panel):
+    pytest.importorskip("torch", reason="needs requirements-lstm.txt")
     from src.forecasting.lstm import fit_lstm, predict_lstm
 
     wide = Panel(
