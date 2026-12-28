@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Workspace } from "@/components/Workspace";
-import { API_URL } from "@/lib/workspace";
 
-export const metadata: Metadata = { title: API_URL ? "Data workspace" : "Check your data" };
+export const metadata: Metadata = { title: "Data workspace" };
 
 export default function Page() {
   return <Workspace />;

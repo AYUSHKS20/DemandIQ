@@ -17,12 +17,12 @@ Picking the project up again? Start with the [handover](docs/handover.md).
 - **Inventory intelligence.** Stock risk, reorder points, safety stock, order quantities and a
   purchasing budget, all recalculated in the browser when assumptions change.
 - **Financial intelligence.** Four stock policies replayed on real sales, by simulated cost.
-- **Data check.** Validates a sales CSV in the browser without sending it anywhere. Days without
-  a record stay unknown instead of counting as zero sales.
-- **Data workspace, on your own computer.** A page and a local API that read a CSV or Excel sales
-  file, match its columns, clean it, check whether it can be forecast and keep every version. The
-  live site has no accounts, so it offers the data check only. Saved datasets do not feed the
-  forecasts yet.
+- **Data workspace.** Reads a CSV or Excel sales file, matches its columns, cleans it, checks
+  whether it can be forecast and keeps every version. Days without a record stay unknown instead
+  of counting as zero sales. On the live site everything stays in the visitor's own browser and
+  nothing is uploaded. On your own computer it can also save through a local API. In the
+  browser, daily sales get a simple weekday forecast. The trained models do not use saved
+  datasets yet.
 
 ## Results
 
@@ -87,8 +87,12 @@ Git. Fields are explained in the [data dictionary](docs/data_dictionary.md).
 
 ## Prepare a business's own sales file
 
-On the website: start the API and the site in two terminals, then open
-http://localhost:3000/upload.
+On the [live site](https://demand-iq-theta.vercel.app/upload), files up to 50 MB are read and
+saved inside the browser. They never leave it, so other devices cannot see them, and clearing
+browsing data deletes them.
+
+To save on your computer instead, with larger files and data the Python models can use, start the
+API and the site in two terminals and open http://localhost:3000/upload:
 
 ```powershell
 python -m uvicorn api.main:app
@@ -101,8 +105,12 @@ npm run dev
 
 The API answers only this computer and only the DemandIQ site on port 3000. It has no accounts,
 so do not make it reachable from other computers. Its endpoints are listed at
-http://127.0.0.1:8000/docs. A site built with `npm run build` leaves the workspace out unless
+http://127.0.0.1:8000/docs. A site built with `npm run build` saves in the browser unless
 `NEXT_PUBLIC_API_URL` is set while building.
+
+The cleaning rules exist twice: in `src/workspace` and, for the browser, in `web/lib/browser`.
+Tests check that both give the same result on the same files. After changing a rule, change both
+and run `python -m scripts.export_workspace_cases`.
 
 The same steps as commands:
 

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { StartingForecast } from "@/components/StartingForecast";
 import { Kpi } from "@/components/ui";
 import { formatDate, full } from "@/lib/overview";
-import { ApiError, type Dataset, type DataReport, downloadUrl, type Finding, readReport, type Season } from "@/lib/workspace";
+import { type Backend, type Dataset, type DataReport, type Finding, type Season, type Starting, type Table, WorkspaceError } from "@/lib/workspace";
 
 const count = (value: number) => full(value, "units");
 const change = (value = 0) => `${value >= 0 ? "+" : ""}${Math.round(value * 100)}%`;
@@ -15,10 +16,10 @@ function season(name: string, s: Season) {
   return <li>{name}: {status}{detail}</li>;
 }
 
-function Findings({ title, items, link }: { title: string; items: Finding[]; link: string }) {
+function Findings({ title, items, onDownload }: { title: string; items: Finding[]; onDownload: () => void }) {
   return (
     <section className="card spaced">
-      <div className="card-head"><h2>{title}</h2>{items.length > 0 && <a className="secondary" href={link}>Download all</a>}</div>
+      <div className="card-head"><h2>{title}</h2>{items.length > 0 && <button className="secondary" onClick={onDownload}>Download all</button>}</div>
       {items.length ? (
         <div className="table-wrap"><table>
           <thead><tr><th>Reason</th><th className="number">Rows</th><th>For example, file rows</th></tr></thead>
@@ -29,30 +30,34 @@ function Findings({ title, items, link }: { title: string; items: Finding[]; lin
   );
 }
 
-export function DatasetReport({ dataset, version, onVersion, onOffline }: {
-  dataset: Dataset; version: number; onVersion: (version: number) => void; onOffline: () => void;
+export function DatasetReport({ backend, dataset, version, onVersion, onOffline, onRemoved }: {
+  backend: Backend; dataset: Dataset; version: number; onVersion: (version: number) => void; onOffline: () => void; onRemoved: () => void;
 }) {
-  const [state, setState] = useState<{ key: string; report?: DataReport; error?: string }>({ key: "" });
+  const [state, setState] = useState<{ key: string; report?: DataReport; starting?: Starting | null; error?: string }>({ key: "" });
+  const [removing, setRemoving] = useState(false);
+  const [failure, setFailure] = useState("");
   const key = `${dataset.id}/${version}`;
   useEffect(() => {
     let current = true;
-    readReport(dataset.id, version).then(
-      ({ report }) => { if (current) setState({ key, report }); },
+    setRemoving(false); setFailure("");
+    backend.report(dataset.id, version).then(
+      (result) => { if (current) setState({ key, ...result }); },
       (error: Error) => {
         if (!current) return;
-        if (error instanceof ApiError && error.offline) onOffline();
+        if (error instanceof WorkspaceError && error.offline) onOffline();
         else setState({ key, error: error.message });
       },
     );
     return () => { current = false; };
-  }, [dataset.id, version, key, onOffline]);
+  }, [backend, dataset.id, version, key, onOffline]);
 
   const loaded = state.key === key && Boolean(state.report);
   useEffect(() => { if (loaded) document.getElementById("report")?.scrollIntoView({ block: "start" }); }, [loaded, dataset.id]);
 
   // Never show one version's report under another version's name.
   const report = state.key === key ? state.report : undefined;
-  const link = (table: string) => downloadUrl(dataset.id, version, table);
+  const attempt = (task: Promise<void> | undefined) => { setFailure(""); task?.catch((error: Error) => setFailure(error.message)); };
+  const download = (table: Table) => () => attempt(backend.download(dataset.id, version, table));
   return (
     <div id="report">
       <div className="section-head">
@@ -63,8 +68,15 @@ export function DatasetReport({ dataset, version, onVersion, onOffline }: {
               {[...dataset.versions].reverse().map((v) => <option key={v.number} value={v.number}>{v.number}: {v.file}, saved {formatDate(v.created_at.slice(0, 10))}</option>)}
             </select>
           </label>
+          {backend.remove && (removing ? (
+            <>
+              <button className="secondary danger" onClick={() => attempt(backend.remove?.(dataset.id).then(onRemoved))}>Delete {dataset.versions.length === 1 ? "it" : `all ${dataset.versions.length} versions`} for good</button>
+              <button className="secondary" onClick={() => setRemoving(false)}>Keep it</button>
+            </>
+          ) : <button className="secondary" onClick={() => setRemoving(true)}>Delete dataset</button>)}
         </div>
       </div>
+      {failure && <p className="card error" role="alert">{failure}</p>}
       {state.key === key && state.error && <p className="card error" role="alert">{state.error}</p>}
       {!report && !(state.key === key && state.error) && <p className="card muted" role="status">Loading the report…</p>}
       {report && (
@@ -82,12 +94,13 @@ export function DatasetReport({ dataset, version, onVersion, onOffline }: {
                 <li key={c.name}><b className={c.status}><span aria-hidden="true">{MARKS[c.status][0]}</span> {MARKS[c.status][1]}</b><span><strong>{c.name}.</strong> {c.detail}</span></li>
               ))}
             </ul>
-            <p><a href={link("series")}>Download the result for each product</a></p>
+            <p><button className="link" onClick={download("series")}>Download the result for each product</button></p>
             <h3>Seasonal patterns</h3>
             <ul>{season("Within the week", report.seasonality.weekly)}{season("Within the year", report.seasonality.yearly)}</ul>
           </section>
-          <Findings title="Rows set aside" items={report.problems} link={link("set_aside")} />
-          <Findings title="Values corrected" items={report.changes} link={link("changes")} />
+          {state.starting && <StartingForecast {...state.starting} />}
+          <Findings title="Rows set aside" items={report.problems} onDownload={download("set_aside")} />
+          <Findings title="Values corrected" items={report.changes} onDownload={download("changes")} />
           <div className="grid two">
             <section className="card">
               <h2>Please check</h2>
@@ -96,7 +109,8 @@ export function DatasetReport({ dataset, version, onVersion, onOffline }: {
             <section className="card">
               <h2>What was done</h2>
               {report.steps.length ? <ul className="notes">{report.steps.map((step) => <li key={step}>{step}</li>)}</ul> : <p className="muted">Nothing beyond reading the file</p>}
-              <p><a href={link("gaps")}>Download periods without a record</a></p>
+              <p><button className="link" onClick={download("gaps")}>Download periods without a record</button></p>
+              {backend.kind === "browser" && <p><button className="link" onClick={download("sales")}>Download the cleaned sales</button></p>}
             </section>
           </div>
         </>

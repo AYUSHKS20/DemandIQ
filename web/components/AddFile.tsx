@@ -2,7 +2,9 @@
 
 import { useRef, useState } from "react";
 import { full } from "@/lib/overview";
-import { ApiError, type Dataset, findByName, mappingProblem, type Options, type Preview, previewFile, saveFile } from "@/lib/workspace";
+import { addDays } from "@/lib/forecast";
+import { downloadCsv } from "@/lib/items";
+import { type Backend, type Dataset, findByName, mappingProblem, type Options, type Preview, WorkspaceError } from "@/lib/workspace";
 
 const DEFAULTS: Options = { date_order: "auto", repeated_rows: "ask", missing_periods: "keep", outliers: "flag" };
 const CHOICES: { key: keyof Options; label: string; options: [string, string][] }[] = [
@@ -12,8 +14,12 @@ const CHOICES: { key: keyof Options; label: string; options: [string, string][] 
   { key: "outliers", label: "Unusually high sales", options: [["flag", "Keep and flag"], ["set_aside", "Set aside"]] },
 ];
 
-export function AddFile({ datasets, onSaved, onOffline }: {
-  datasets: Dataset[]; onSaved: (dataset: Dataset, version: number, created: boolean) => void; onOffline: () => void;
+/** Made-up sales, so that visitors without a file can try the page. */
+const example = () => downloadCsv("demandiq-example.csv", ["date", "product", "store", "units", "price"],
+  Array.from({ length: 140 }, (_, i) => [addDays("2026-01-05", i >> 1), `EXAMPLE-${(i % 2) + 1}`, "STORE-1", [12, 10, 11, 13, 18, 25, 21][(i >> 1) % 7] + (i % 3), i % 2 ? 7.25 : 4.5]), []);
+
+export function AddFile({ backend, datasets, onSaved, onOffline }: {
+  backend: Backend; datasets: Dataset[]; onSaved: (dataset: Dataset, version: number, created: boolean) => void; onOffline: () => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -26,8 +32,8 @@ export function AddFile({ datasets, onSaved, onOffline }: {
   const latest = useRef(0);
 
   const fail = (problem: unknown) => {
-    if (problem instanceof ApiError && problem.offline) return onOffline();
-    setError({ message: (problem as Error).message, option: problem instanceof ApiError ? problem.option : "" });
+    if (problem instanceof WorkspaceError && problem.offline) return onOffline();
+    setError({ message: (problem as Error).message, option: problem instanceof WorkspaceError ? problem.option : "" });
   };
   const open = async (chosen: File, sheet = "") => {
     // A slow answer for an earlier file must not replace a newer one.
@@ -38,7 +44,7 @@ export function AddFile({ datasets, onSaved, onOffline }: {
       setName(chosen.name.replace(/\.[^.]+$/, "").slice(0, 100));
     }
     try {
-      const result = await previewFile(chosen, sheet);
+      const result = await backend.preview(chosen, sheet);
       if (request !== latest.current) return;
       setPreview(result);
       setColumns(Object.fromEntries(result.fields.map((f) => [f.key, f.column ?? ""])));
@@ -56,7 +62,7 @@ export function AddFile({ datasets, onSaved, onOffline }: {
     if (!file || !preview) return;
     setBusy("Checking and saving…"); setError(null);
     try {
-      const saved = await saveFile(file, name, known ? "" : source, preview.sheet ?? "", columns, options);
+      const saved = await backend.save(file, name, known ? "" : source, preview.sheet ?? "", columns, options);
       setFile(null); setPreview(null);
       onSaved(saved.dataset, saved.version, saved.created);
     } catch (reason) {
@@ -70,8 +76,9 @@ export function AddFile({ datasets, onSaved, onOffline }: {
     <section className="card spaced">
       <h2>Add a sales file</h2>
       <p>CSV or Excel, with one row per sale or per day. It needs a date, a product and units sold.</p>
-      <div className="filters">
+      <div className="filters stack">
         <label>Sales file<input type="file" accept=".csv,.txt,.tsv,.xlsx,.xlsm" disabled={Boolean(busy)} onChange={(e) => { const chosen = e.target.files?.[0]; e.target.value = ""; if (chosen) void open(chosen); }} /></label>
+        <button className="secondary" onClick={example}>Download an example</button>
         {preview && preview.sheets.length > 1 && file && (
           <label>Sheet
             <select value={preview.sheet ?? ""} disabled={Boolean(busy)} onChange={(e) => void open(file, e.target.value)}>{preview.sheets.map((sheet) => <option key={sheet}>{sheet}</option>)}</select>

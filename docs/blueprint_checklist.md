@@ -7,11 +7,12 @@ written. Module numbers follow the complete blueprint, where 16 is the model lab
 ## Main finding
 
 The forecasting and inventory core exists and is tested, but it only works on M5. A business can
-now upload, clean and save its own sales file on this PC, but cannot forecast it yet:
+now upload, clean and save its own sales file, but the trained models cannot forecast it yet:
 
 1. The trained model depends on M5 details: SNAP days, US state codes, Walmart's Christmas
    closure and at least 364 days of history.
-2. The API runs on this PC only. The live site has no accounts, so it stores nothing.
+2. The API runs on this PC only. The live site has no accounts, so it keeps files in the
+   visitor's own browser.
 
 So the next work is forecasting on a saved dataset.
 The M5 pipeline, models and pages stay as they are.
@@ -32,8 +33,8 @@ The M5 pipeline, models and pages stay as they are.
 
 | # | Module | Status | What is missing |
 |---|---|---|---|
-| 1 | Data workspace | Done on this PC | Use on the live site, which needs accounts and hosting |
-| 2 | Processing and validation | Done on this PC | The live site keeps a simpler browser check |
+| 1 | Data workspace | Done, in the browser or on this PC | Shared storage for a team, which needs accounts and hosting |
+| 2 | Processing and validation | Done, same rules in the browser and on this PC | |
 | 3 | Demand forecasting | M5 done | Forecasts on uploaded data, naive, seasonal naive and random forest models, festival days |
 | 4 | Uncertainty | M5 done | Calibration tracking over time. P80 runs slightly low |
 | 5 | Stockout-aware demand | Not started | Test on M5 with simulated stockouts whose true demand is known. Real use needs stock history |
@@ -75,8 +76,8 @@ unless the owner decides otherwise.
 
 | Blueprint requirement | Today |
 |---|---|
-| 1. Upload sales history | On this PC, saved with versions; the live site only checks |
-| 2. Validate and clean it | On this PC |
+| 1. Upload sales history | Yes, saved with versions |
+| 2. Validate and clean it | Yes |
 | 3. Forecast 7, 14 and 30 days | M5 only |
 | 4. Compare a baseline with an ML model | M5 only |
 | 5. Inspect uncertainty | M5 only |
@@ -98,7 +99,8 @@ Each step ends tested, with this file updated.
 - [x] 1b. Validate and clean: missing days stay missing, every change is logged, the original
       file is never modified, quality score and report.
 - [x] 1c. Seasonality check and pass or fail; save datasets with versions and a source label.
-- [x] 1d. Versioned API (`/api/v1/datasets`) and the data workspace page.
+- [x] 1d. Versioned API (`/api/v1/datasets`) and the data workspace page, which on the live site
+      saves in the visitor's own browser.
 - [ ] 1e. Forecast an uploaded dataset with general features, always against naive and seasonal
       naive baselines. Runs in the background with a visible status.
 - [ ] 1f. CI that runs the Python and web tests.
@@ -117,5 +119,8 @@ Each step ends tested, with this file updated.
 - **Database (decided).** SQLAlchemy with a local SQLite file while developing, and PostgreSQL
   when the API is hosted. The tables have only been tested on SQLite. Before hosting, test them on
   PostgreSQL and add a migration tool, because tables are now created but never altered.
-- **Where uploads run (built this way in 1d).** On this PC only until accounts exist (module 17).
-  The live site has no login, so it checks files in the browser and stores nothing.
+- **Where uploads run (decided).** Until accounts exist (module 17), the live site saves only in
+  the visitor's own browser and the API runs only on this PC.
+- **Cleaning rules exist twice (accepted cost).** The browser cannot run the Python code, so the
+  rules are repeated in TypeScript. Shared cases in `web/tests/workspace-cases.json` prove that
+  both agree.

@@ -118,6 +118,12 @@ def test_date_order_is_proved_or_asked_never_guessed():
             values.date_order(cells)
 
 
+def test_a_time_after_the_date_does_not_hide_the_date_order():
+    assert values.date_order(text("04/13/2026 10:30", "03/04/2026 11:00")) == "mdy"
+    with pytest.raises(DataValidationError, match="day first or month first"):
+        values.date_order(text("03/04/2026 11:00 AM"))
+
+
 def test_dates_in_every_supported_style():
     cells = text("2026-04-03", "3/4/26", "03-Apr-2026", "2026-04-03 00:00:00", "31/02/2026", "")
     dates, bad = values.to_dates(cells, "dmy")
@@ -186,6 +192,26 @@ def test_missing_days_stay_missing_unless_the_user_says_zero(run):
         "observed", "assumed_zero", "observed", "assumed_zero", "assumed_zero",
     ]  # fmt: skip
     assert zero.sales["units"].sum() == kept.sales["units"].sum()
+
+
+def test_unusual_cells_are_reported_instead_of_crashing(run):
+    rows = ["2026-01-01,A,1", "9999-12-31,A,1", "0001-01-01,A,1", "2026-01-02,A,e5"]
+    result = run("\n".join(["date,sku,qty", *rows]))
+    assert result.report["rows"]["usable"] == 1
+    assert reasons(result) == {"Date is not a real date": 2, "Units sold is not a number": 1}
+
+
+def test_hindi_digits_are_read_as_numbers_and_dates(run):
+    rows = ["date,sku,qty", "२०२६-०१-०१,दूध,१२", '१३/०१/२०२६,दूध,"१,२३४.५"']
+    result = run("\n".join(rows))
+    assert result.sales["date"].astype(str).tolist() == ["2026-01-01", "2026-01-13"]
+    assert result.sales["units"].tolist() == [12, 1234.5]
+
+
+def test_combined_rows_can_also_have_gaps_filled(run):
+    text = "date,sku,qty\n2026-01-01,A,1\n2026-01-01,A,2\n2026-01-03,A,4"
+    sales = run(text, repeated_rows="combine", missing_periods="zero").sales
+    assert sales["units"].tolist() == [3, 0, 4] and sales["source_rows"].tolist() == [2, 0, 1]
 
 
 def test_ids_are_joined_and_every_change_is_logged(run):

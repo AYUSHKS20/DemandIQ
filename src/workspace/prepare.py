@@ -33,7 +33,7 @@ from src.workspace.reader import Table
 from src.workspace.readiness import assess, assess_series, find_seasons
 
 # Raise this when a rule changes, so that the same file is prepared again as a new version.
-RULES_VERSION = 1
+RULES_VERSION = 2
 KEY = ["date", "product", "store"]
 EXACT_COPY = "Exact copy of an earlier row"
 EARLIEST = pd.Timestamp("1990-01-01")
@@ -447,6 +447,8 @@ def _fill_zeros(sales, gaps, recorded, frequency, offset, log) -> pd.DataFrame:
         units_source="assumed_zero",
         is_outlier=False,
     )
+    if "source_rows" in sales:
+        zeros["source_rows"] = 0
     log.steps.append(
         f"Added {len(zeros)} rows with zero units, as you said a missing row means no sale"
         + (f". Left {skipped} gaps open, because their rows were set aside" if skipped else "")

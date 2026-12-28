@@ -5,7 +5,7 @@ uncertain that forecast is, recommends an inventory decision and estimates its c
 
 | Milestone | Scope | Status |
 |---|---|---|
-| 1. Forecasting foundation | M5 loader, validation, browser data check, baselines, LightGBM, 7 to 60 day forecasts, backtests | Done. Business files can be uploaded, cleaned and saved on a local PC; forecasting them is next, see the [blueprint checklist](blueprint_checklist.md) |
+| 1. Forecasting foundation | M5 loader, validation, data workspace, baselines, LightGBM, 7 to 60 day forecasts, backtests | Done. Business files can be uploaded, cleaned and saved, in the browser on the live site; forecasting them is next, see the [blueprint checklist](blueprint_checklist.md) |
 | 2. Uncertainty | P50, P80, P90, prediction intervals, quantile score, calibration report | Done |
 | 3. Cost-aware inventory | Reorder advice, safety stock, service level, purchasing budget, cost simulator, policy comparison | Done, on simulated stock |
 | 4. Research | Supplier lead-time risk, new-product forecasts, explained recommendations (SHAP) | Next |
@@ -31,5 +31,8 @@ M5 cannot support these honestly, so they wait for a retailer's own records:
   forecasts that are too low, which would empty shelves.
 - **Website results are committed.** `web/data` and `web/public/data` hold the published
   figures because Vercel builds from Git. Raw data, trained models and backtests are not.
+- **Business files stay in the visitor's browser on the live site.** There are no accounts yet, so
+  a shared server would let anyone see or add business data. The cleaning rules therefore exist in
+  Python and TypeScript, and shared cases check that they agree.
 - **Inventory maths exists twice.** Python runs the simulation; TypeScript lets people change
   assumptions instantly. `web/tests` checks they agree on all 30,490 products in stores.

@@ -41,10 +41,10 @@ def read_table(path: Path, sheet: str | None = None) -> Table:
         raise FileNotFoundError(f"File not found: {path}")
     if path.stat().st_size > MAX_BYTES:
         raise DataValidationError(f"The file is larger than {MAX_BYTES // 1_000_000} MB")
-    suffix, sheets = path.suffix.lower(), []
+    suffix = path.suffix.lower()
     if suffix in EXCEL:
-        rows, sheet, sheets, notes = _excel_rows(path, sheet)
-    elif suffix in {".csv", ".txt", ".tsv"}:
+        return _excel_table(path, sheet)
+    if suffix in {".csv", ".txt", ".tsv"}:
         if sheet:
             raise DataValidationError("Only Excel files have sheets")
         rows, notes = _csv_rows(path.read_bytes())
@@ -52,7 +52,7 @@ def read_table(path: Path, sheet: str | None = None) -> Table:
         raise DataValidationError("Old .xls files are not supported. Save the file as .xlsx")
     else:
         raise DataValidationError(f"Unsupported file type '{suffix}'. Use .csv or .xlsx")
-    return _to_table(rows, sheet, sheets, notes)
+    return _to_table(rows, None, [], notes)
 
 
 def _decode(data: bytes) -> tuple[str, list[str]]:
@@ -99,7 +99,8 @@ def _excel_text(value) -> str:
     return str(value).strip()
 
 
-def _excel_rows(path: Path, sheet: str | None) -> tuple[list[list[str]], str, list[str], list[str]]:
+def _excel_table(path: Path, sheet: str | None) -> Table:
+    """One sheet. Without a choice, the first that holds a table, as cover pages do not."""
     from openpyxl import load_workbook
 
     try:
@@ -119,14 +120,20 @@ def _excel_rows(path: Path, sheet: str | None) -> tuple[list[list[str]], str, li
         names = [item.title for item in book.worksheets]
         if sheet is not None and sheet not in names:
             raise DataValidationError(f"No sheet called '{sheet}'. Sheets: {', '.join(names)}")
-        chosen = sheet or names[0]
-        rows = [[_excel_text(v) for v in row] for row in book[chosen].iter_rows(values_only=True)]
+        problem = None
+        for name in [sheet] if sheet is not None else names:
+            rows = [[_excel_text(v) for v in row] for row in book[name].iter_rows(values_only=True)]
+            others = [other for other in names if other != name]
+            notes = []
+            if sheet is None and others:
+                notes.append(f"Read the sheet '{name}'. Others: {', '.join(others)}")
+            try:
+                return _to_table(rows, name, names, notes)
+            except DataValidationError as error:
+                problem = problem or error
+        raise problem
     finally:
         book.close()
-    notes = []
-    if sheet is None and len(names) > 1:
-        notes.append(f"Read the first sheet, '{chosen}'. Others: {', '.join(names[1:])}")
-    return rows, chosen, names, notes
 
 
 def _find_header(rows: list[list[str]]) -> int:

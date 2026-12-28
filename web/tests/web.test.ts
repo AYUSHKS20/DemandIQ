@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { assessStock, classify, demandOver, demandSignal, LEVELS, serviceFactor, withinBudget } from "../lib/inventory.ts";
-import { checkSales, weekdayForecast, weekdayTest } from "../lib/upload.ts";
+import { weekdayForecast, weekdayTest } from "../lib/upload.ts";
 import { findByName, mappingProblem } from "../lib/workspace.ts";
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -59,18 +59,6 @@ test("a budget funds the orders that avoid most stockout cost per dollar", () =>
   const rows = [row("covered", 19, 10), row("empty", 0, 10), row("pricey", 0, 60)];
   assert.deepEqual([...withinBudget(rows, 20, info.assumptions)], ["empty", "pricey", "covered"].filter((i) => i !== "pricey"));
   assert.equal(withinBudget(rows, 5, info.assumptions).size, 0);
-});
-
-test("upload check reports bad rows and keeps good ones", () => {
-  const report = checkSales('\uFEFFDate,Product,Store,Units,Price\r\n2026-01-01,"Milk, 1L",S1,5,2\r\n2026-01-01,"Milk, 1L",S1,5,2\r\n2026-01-01,"Milk, 1L",S1,6,2\r\n2026-02-30,Bread,S1,1,1\r\n2026-01-03,Bread,S1,-2,1\r\n2026-01-03,Bread,S1,,1\r\n2026-01-04,Bread,S1,3,\r\n');
-  assert.equal(report.rows, 7);
-  assert.equal(report.valid, 2);
-  assert.equal(report.duplicates, 1);
-  assert.equal(report.problems.reduce((t, p) => t + p.rows, 0), 4);
-  assert.equal(report.missingDays, 2);
-  assert.deepEqual(report.daily.map((d) => d.units), [5, null, null, 3]);
-  assert.throws(() => checkSales("day,item\n1,2"), /Missing columns: date, product, store, units/);
-  assert.throws(() => checkSales(""), /no data rows/);
 });
 
 test("weekday forecast repeats a weekly pattern", () => {

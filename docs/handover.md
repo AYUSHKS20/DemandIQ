@@ -20,7 +20,7 @@ with its own repository and shares nothing with any other project.
 ## Status
 
 Modules A to G are built: overview, forecasting, product analytics, model laboratory, stock
-risk, replenishment and policy costs, plus a browser data check. Modules H to N are not:
+risk, replenishment and policy costs, plus the data workspace. Modules H to N are not:
 scenario simulator, supplier intelligence, anomaly detection, explanations (SHAP),
 monitoring and assistant.
 
@@ -33,9 +33,10 @@ pages. Store and category filters exist on the other pages.
 
 Since 2026-12-28 work follows the owner's 18-module blueprint; its state and build order are in
 the [blueprint checklist](blueprint_checklist.md). `src/workspace` reads, cleans and saves a
-business's own sales file in versions. `api` offers it to the data workspace page on this PC; the
-live site is built without an API address and falls back to the browser check. It is separate from
-the M5 pipeline and does not feed the models yet. Models must load such data through `Store.training_sales`, which refuses data that
+business's own sales file in versions. `api` offers it to the data workspace page on this PC. The
+live site is built without an API address, so there `web/lib/browser` applies the same rules and
+saves in the visitor's browser. Change the rules in both places; tests compare them. All of this is
+separate from the M5 pipeline and does not feed the models yet. Models must load such data through `Store.training_sales`, which refuses data that
 failed an essential check.
 
 ## How evaluation works
@@ -60,7 +61,7 @@ failed an essential check.
 - Fixed daily range bands for store totals are learned from few past periods.
 - Product totals over all stores use their own calibration.
 - The simulation reviews stock with lost sales, and lead times are assumed, not observed.
-- The data check gives a simple weekday average. It does not run the trained models on
+- The data workspace gives a simple weekday average. It does not run the trained models on
   uploaded files.
 
 ## Standing rules

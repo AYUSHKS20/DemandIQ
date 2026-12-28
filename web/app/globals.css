@@ -221,3 +221,11 @@ td .wrap, td.wrap { white-space: normal; display: inline-block; min-width: 260px
 .checks .fail { color: var(--bad); }
 .notes { display: grid; gap: 8px; margin-top: 12px; font-size: 14px; }
 a.secondary { text-decoration: none; }
+.secondary.danger { border-color: var(--bad); color: var(--bad); }
+.checks + p, .notes + p { margin-top: 12px; }
+@media (max-width: 800px) {
+  .filters.stack { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .filters.stack label, .filters input[type="file"] { width: 100%; min-width: 0; }
+  .filters.inline { display: flex; min-width: 0; }
+  .filters.inline label { min-width: 0; max-width: 100%; }
+}

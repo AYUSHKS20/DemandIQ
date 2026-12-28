@@ -1,7 +1,10 @@
 /**
- * Talks to the DemandIQ API on this computer. The public website has no API, because there are
- * no accounts yet, so there the address is empty and the page only checks files in the browser.
+ * Saved datasets for the data workspace, kept in one of two places with the same rules:
+ * by the DemandIQ API on this computer, or inside the visitor's own browser. The public website
+ * has no accounts, so there the API address is empty and nothing leaves the browser.
  */
+import type { Call, Method, Reply } from "./browser/worker.ts";
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === "development" ? "http://127.0.0.1:8000" : "");
 
 export type Source = "business" | "demo" | "public";
@@ -16,21 +19,37 @@ export type Preview = {
   columns: string[]; row_numbers: number[]; rows: string[][]; fields: Field[]; notes: string[];
 };
 export type Finding = { reason: string; rows: number; examples: number[] };
-export type Season = { status: string; highest?: string; highest_vs_average?: number; lowest?: string; lowest_vs_average?: number };
+export type Season = { status: string; strength?: number; highest?: string; highest_vs_average?: number; lowest?: string; lowest_vs_average?: number };
+export type Options = { date_order: string; repeated_rows: string; missing_periods: string; outliers: string };
 export type DataReport = {
-  source: { file: string; sheet: string | null; label: Source }; columns: Record<string, string>;
+  source: { file: string; sheet: string | null; sha256: string; label: Source }; columns: Record<string, string>;
+  rules_version: number; options: Options;
   rows: { read: number; usable: number; set_aside: number; written: number };
   products: number; stores: number; from: string; to: string; frequency: string;
+  periods: { expected: number; recorded: number; missing: number };
   problems: Finding[]; changes: Finding[]; steps: string[];
   warnings: { message: string; rows: number | null; examples: string[] }[];
   readiness: { ready: boolean; checks: { name: string; status: "pass" | "warn" | "fail"; detail: string }[] };
   seasonality: { weekly: Season; yearly: Season };
   quality: { score: number; usable_rows: number; periods_recorded: number; rows_without_warnings: number };
 };
-export type Options = { date_order: string; repeated_rows: string; missing_periods: string; outliers: string };
+export type Saved = { dataset: Dataset; version: number; created: boolean };
+export type Table = "sales" | "set_aside" | "changes" | "gaps" | "series";
+/** Units per day up to `to`. A day without a record is null: unknown, not zero. */
+export type Starting = { to: string; units: (number | null)[] };
+
+export interface Backend {
+  kind: "api" | "browser";
+  list(): Promise<Dataset[]>;
+  preview(file: File, sheet: string): Promise<Preview>;
+  save(file: File, name: string, source: string, sheet: string, columns: Record<string, string>, options: Options): Promise<Saved>;
+  report(id: number, version: number): Promise<{ report: DataReport; starting?: Starting | null }>;
+  download(id: number, version: number, table: Table): Promise<void>;
+  remove?(id: number): Promise<void>;
+}
 
 /** Says what went wrong, and which option to set when the file can be read in two ways. */
-export class ApiError extends Error {
+export class WorkspaceError extends Error {
   offline: boolean;
   option: string;
   constructor(message: string, offline = false, option = "") {
@@ -40,42 +59,93 @@ export class ApiError extends Error {
   }
 }
 
+function startDownload(url: string, name = "") {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+}
+
+// The API on this computer
+
 async function call<T>(path: string, body?: FormData): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}/api/v1${path}`, body ? { method: "POST", body } : { cache: "no-store" });
   } catch {
-    throw new ApiError("The DemandIQ API on this computer did not answer", true);
+    throw new WorkspaceError("The DemandIQ API on this computer did not answer", true);
   }
   const result = await response.json().catch(() => null);
   if (response.ok && result !== null) return result as T;
   const message = typeof result?.detail === "string" ? result.detail : `The request failed (${response.status})`;
-  throw new ApiError(message, false, result?.option ?? "");
+  throw new WorkspaceError(message, false, result?.option ?? "");
 }
 
-export const listDatasets = () => call<Dataset[]>("/datasets");
-export const readReport = (id: number, version: number) => call<{ report: DataReport }>(`/datasets/${id}/validation?version=${version}`);
-export const downloadUrl = (id: number, version: number, table: string) => `${API_URL}/api/v1/datasets/${id}/versions/${version}/${table}.csv`;
-
-export function previewFile(file: File, sheet = "") {
+function form(values: Record<string, string | File>): FormData {
   const body = new FormData();
-  body.set("file", file);
-  if (sheet) body.set("sheet", sheet);
-  return call<Preview>("/datasets/preview", body);
+  for (const [key, value] of Object.entries(values)) if (value) body.set(key, value);
+  return body;
 }
 
-export function saveFile(file: File, name: string, source: string, sheet: string, columns: Record<string, string>, options: Options) {
-  const body = new FormData();
-  body.set("file", file);
-  body.set("name", name);
-  if (source) body.set("source", source);
-  if (sheet) body.set("sheet", sheet);
-  body.set("columns", JSON.stringify(columns));
-  for (const [key, value] of Object.entries(options)) body.set(key, value);
-  return call<{ dataset: Dataset; version: number; created: boolean }>("/datasets/upload", body);
+export const api: Backend = {
+  kind: "api",
+  list: () => call("/datasets"),
+  preview: (file, sheet) => call("/datasets/preview", form({ file, sheet })),
+  save: (file, name, source, sheet, columns, options) => call("/datasets/upload", form({ file, name, source, sheet, columns: JSON.stringify(columns), ...options })),
+  report: (id, version) => call(`/datasets/${id}/validation?version=${version}`),
+  download: async (id, version, table) => startDownload(`${API_URL}/api/v1/datasets/${id}/versions/${version}/${table}.csv`),
+};
+
+// This browser
+
+let worker: Worker | null = null;
+let calls = 0;
+const waiting = new Map<number, { resolve: (value: never) => void; reject: (error: Error) => void }>();
+
+function ask<T>(method: Method, ...args: unknown[]): Promise<T> {
+  if (!worker) {
+    worker = new Worker(new URL("./browser/worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+      const call = waiting.get(data.id);
+      waiting.delete(data.id);
+      if (data.error) call?.reject(new WorkspaceError(data.error.message, false, data.error.option));
+      else call?.resolve(data.result as never);
+    };
+    // The worker itself failed, for example because the file filled the memory.
+    worker.onerror = () => {
+      for (const { reject } of waiting.values()) reject(new WorkspaceError("The browser could not finish this. The file may be too large for it"));
+      waiting.clear();
+      worker?.terminate();
+      worker = null;
+    };
+  }
+  const id = ++calls;
+  return new Promise<T>((resolve, reject) => {
+    waiting.set(id, { resolve, reject });
+    worker!.postMessage({ id, method, args } satisfies Call);
+  });
 }
 
-/** Names are compared as the API does: ignoring capital letters and extra spaces. */
+export const browser: Backend = {
+  kind: "browser",
+  list: () => ask("list"),
+  preview: (file, sheet) => ask("preview", file, sheet),
+  save: async (...args) => {
+    const saved = await ask<Saved>("save", ...args);
+    // Asks the browser not to clear the data by itself when space runs low.
+    void navigator.storage?.persist?.().catch(() => {});
+    return saved;
+  },
+  report: (id, version) => ask("report", id, version),
+  download: async (id, version, table) => {
+    const url = URL.createObjectURL(await ask<Blob>("table", id, version, table));
+    startDownload(url, `${table}-version-${version}.csv`);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  },
+  remove: (id) => ask("remove", id),
+};
+
+/** Names are compared ignoring capital letters and extra spaces. */
 const plain = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
 export const findByName = (datasets: Dataset[], name: string) => datasets.find((d) => plain(d.name) === plain(name));
 
