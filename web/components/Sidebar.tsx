@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatDate, overview } from "@/lib/overview";
+import { API_URL } from "@/lib/workspace";
 
 const groups: [string, [string, string][]][] = [
-  ["", [["/", "Overview"], ["/upload", "Check your data"]]],
+  ["", [["/", "Overview"], ["/upload", API_URL ? "Data workspace" : "Check your data"]]],
   ["Demand intelligence", [["/forecasting", "Demand forecasting"], ["/products", "Product analytics"], ["/models", "Model laboratory"]]],
   ["Inventory intelligence", [["/inventory", "Stock risk"], ["/replenishment", "Replenishment center"]]],
   ["Financial intelligence", [["/financial", "Policy costs"]]],

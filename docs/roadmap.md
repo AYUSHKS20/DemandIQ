@@ -5,7 +5,7 @@ uncertain that forecast is, recommends an inventory decision and estimates its c
 
 | Milestone | Scope | Status |
 |---|---|---|
-| 1. Forecasting foundation | M5 loader, validation, browser data check, baselines, LightGBM, 7 to 60 day forecasts, backtests | Done. Forecasting uploaded data on a server needs the API |
+| 1. Forecasting foundation | M5 loader, validation, browser data check, baselines, LightGBM, 7 to 60 day forecasts, backtests | Done. Business files can be uploaded, cleaned and saved on a local PC; forecasting them is next, see the [blueprint checklist](blueprint_checklist.md) |
 | 2. Uncertainty | P50, P80, P90, prediction intervals, quantile score, calibration report | Done |
 | 3. Cost-aware inventory | Reorder advice, safety stock, service level, purchasing budget, cost simulator, policy comparison | Done, on simulated stock |
 | 4. Research | Supplier lead-time risk, new-product forecasts, explained recommendations (SHAP) | Next |

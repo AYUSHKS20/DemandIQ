@@ -17,7 +17,12 @@ Picking the project up again? Start with the [handover](docs/handover.md).
 - **Inventory intelligence.** Stock risk, reorder points, safety stock, order quantities and a
   purchasing budget, all recalculated in the browser when assumptions change.
 - **Financial intelligence.** Four stock policies replayed on real sales, by simulated cost.
-- **Data check.** Validates a sales CSV in the browser without sending it anywhere.
+- **Data check.** Validates a sales CSV in the browser without sending it anywhere. Days without
+  a record stay unknown instead of counting as zero sales.
+- **Data workspace, on your own computer.** A page and a local API that read a CSV or Excel sales
+  file, match its columns, clean it, check whether it can be forecast and keep every version. The
+  live site has no accounts, so it offers the data check only. Saved datasets do not feed the
+  forecasts yet.
 
 ## Results
 
@@ -80,6 +85,66 @@ can instead place the Kaggle files `sales_train_validation.csv`, `calendar.csv` 
 `sell_prices.csv` in `data/raw/m5/`. Raw files are never modified, and data stays out of
 Git. Fields are explained in the [data dictionary](docs/data_dictionary.md).
 
+## Prepare a business's own sales file
+
+On the website: start the API and the site in two terminals, then open
+http://localhost:3000/upload.
+
+```powershell
+python -m uvicorn api.main:app
+```
+
+```powershell
+cd web
+npm run dev
+```
+
+The API answers only this computer and only the DemandIQ site on port 3000. It has no accounts,
+so do not make it reachable from other computers. Its endpoints are listed at
+http://127.0.0.1:8000/docs. A site built with `npm run build` leaves the workspace out unless
+`NEXT_PUBLIC_API_URL` is set while building.
+
+The same steps as commands:
+
+```powershell
+python -m scripts.prepare_sales "C:\path\to\sales.xlsx" --preview
+python -m scripts.prepare_sales "C:\path\to\sales.xlsx" --name "My shop" --source business
+python -m scripts.datasets
+```
+
+The preview shows which column was matched to which field and saves nothing. Correct a match
+with `--map product="Item Code"`. The file needs a date, a product and units sold; store, price,
+promotion, stock and supplier columns are optional.
+
+The second command saves the file as a dataset. A new dataset needs a source label: `business`,
+`demo` (simulated) or `public`. Saving under a known name adds a version, and old versions are
+never changed. The third command lists datasets; add a name to see its versions, and
+`--version 2` to read one report.
+
+Everything stays on this computer in `data/workspace/`, which is kept out of Git: a SQLite
+database (`demandiq.db`) and one folder per version under `files/`.
+
+| File | Content |
+|---|---|
+| `original.*` | The file as received |
+| `sales.parquet` | Usable sales, each marked `observed` or `assumed_zero` |
+| `set_aside.csv` | Rows that could not be used, with the reason |
+| `changes.csv` | Corrected or emptied values, before and after |
+| `gaps.csv` | Periods without a record |
+| `series.csv` | Whether each product in each store can be forecast, or why not |
+| `report.md`, `report.json` | Quality report, readiness checks and seasonality |
+
+A dataset that fails an essential check is still saved, so the problem can be seen, but models
+cannot load it for training. The limits are in `configs/workspace.yaml`.
+
+Some files can be read in two ways that give different numbers. The command then stops and asks:
+
+- `--dates dmy` or `mdy` when 03/04/2026 could mean April or March.
+- `--repeated-rows combine` when each row is a separate sale, such as an invoice line, or
+  `set_aside` when there should be one row per day.
+- `--missing zero` only if a missing row in your file means that nothing was sold. Otherwise
+  gaps stay gaps.
+
 ## Train and evaluate
 
 Run in this order after ingestion. Results go to `models/`, which stays out of Git.
@@ -113,7 +178,7 @@ Then open http://localhost:3000. On Vercel, set the project's Root Directory to 
 ## Tests
 
 ```powershell
-python -m pytest
+python -m pytest   # the LSTM test is skipped without requirements-lstm.txt
 ruff check .
 cd web
 npm test
@@ -123,11 +188,12 @@ npm test
 
 | Folder | Purpose |
 |---|---|
-| `configs/` | Dataset, forecasting and inventory settings |
-| `src/` | Python logic: preprocessing, forecasting, optimization, simulation, analytics |
+| `configs/` | Dataset, forecasting, inventory and readiness settings |
+| `src/` | Python logic: preprocessing, business files (`workspace`), forecasting, optimization, simulation, analytics |
 | `web/` | Next.js website |
 | `scripts/` | Commands you run |
-| `api/`, `database/` | Planned FastAPI service and PostgreSQL models |
+| `database/` | Tables for saved datasets. SQLite for now, PostgreSQL when hosted |
+| `api/` | FastAPI service for saved datasets, local only |
 | `tests/` | Automated tests |
 | `docs/` | Handover, roadmap and data dictionary |
 

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { Upload } from "@/components/Upload";
+import { Workspace } from "@/components/Workspace";
+import { API_URL } from "@/lib/workspace";
 
-export const metadata: Metadata = { title: "Check your data" };
+export const metadata: Metadata = { title: API_URL ? "Data workspace" : "Check your data" };
 
 export default function Page() {
-  return <Upload />;
+  return <Workspace />;
 }

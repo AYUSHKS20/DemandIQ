@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ForecastChart, type ForecastPoint } from "@/components/ForecastChart";
 import { Kpi, PageHead } from "@/components/ui";
 import { addDays, sum } from "@/lib/forecast";
@@ -10,7 +10,7 @@ import { checkSales, type Report, weekdayForecast, weekdayTest } from "@/lib/upl
 
 const LIMIT_MB = 50;
 
-export function Upload() {
+export function Upload({ notice }: { notice?: ReactNode }) {
   const [report, setReport] = useState<Report | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
@@ -29,8 +29,9 @@ export function Upload() {
     Array.from({ length: 70 }, (_, i) => [addDays("2026-01-05", i), "EXAMPLE-1", "STORE-1", [12, 10, 11, 13, 18, 25, 21][i % 7] + (i % 3), 4.5]), []);
 
   const units = report?.daily.map((day) => day.units) ?? [];
-  const enough = units.length >= 28;
+  const enough = units.filter((value) => value !== null).length >= 28;
   const next = enough ? weekdayForecast(units, 30) : [];
+  const total = (days: number) => full(sum(next.slice(0, days).map((value) => value ?? 0)), "units");
   const wape = weekdayTest(units);
   const points: ForecastPoint[] = report && enough ? [
     ...report.daily.slice(-90).map((day) => ({ date: day.date, actual: day.units })),
@@ -40,6 +41,7 @@ export function Upload() {
   return (
     <>
       <PageHead title="Check your data">See whether your sales history is ready for forecasting</PageHead>
+      {notice}
       <section className="card spaced-top">
         <h2>Choose a CSV file</h2>
         <p>Use one row per day, product and store, with columns <code>date</code>, <code>product</code>, <code>store</code> and <code>units</code>. <code>price</code> is optional. Write dates as 2026-01-31.</p>
@@ -64,17 +66,17 @@ export function Upload() {
               <thead><tr><th>Problem</th><th className="number">Rows left out</th><th>First example</th></tr></thead>
               <tbody>{report.problems.map((p) => <tr key={p.message}><td className="wrap">{p.message}</td><td className="number">{full(p.rows, "units")}</td><td>{p.example}</td></tr>)}</tbody>
             </table></div>}
-            {report.missingDays > 0 && <p>{full(report.missingDays, "units")} days have no rows and count as zero sales here. Add them if stores were open.</p>}
+            {report.missingDays > 0 && <p>{full(report.missingDays, "units")} days have no rows. They are treated as unknown, not as zero sales. Add them with 0 units if stores were open and sold nothing.</p>}
             <p className="muted">{units.length >= 364 ? "At least a year of history, enough for the full models." : "The full models need at least 364 days of history to learn the seasons."}</p>
           </section>
           {enough ? (
             <section className="card spaced">
               <h2>Simple starting forecast, all products together</h2>
               <ForecastChart points={points} unit="day" />
-              <p>Next 7 days: {full(sum(next.slice(0, 7)), "units")} units. Next 14: {full(sum(next.slice(0, 14)), "units")}. Next 30: {full(sum(next), "units")}.</p>
-              <p className="muted">This averages the last four same weekdays. It is not the trained DemandIQ model. {wape === null ? "Add at least 56 days to test it." : `Tested on your last 28 days, its error (WAPE) was ${(wape * 100).toFixed(1)}%.`}</p>
+              <p>Next 7 days: {total(7)} units. Next 14: {total(14)}. Next 30: {total(30)}.{next.includes(null) && " Weekdays without any record are left out."}</p>
+              <p className="muted">This averages the last four recorded sales on the same weekday. It is not the trained DemandIQ model. {wape === null ? "It needs at least 56 days, with most of the last 28 recorded, to be tested." : `Tested on your last 28 days, its error (WAPE) was ${(wape * 100).toFixed(1)}%.`}</p>
             </section>
-          ) : <p className="card spaced">Add at least 28 days of sales to see a starting forecast.</p>}
+          ) : <p className="card spaced">Add at least 28 days with sales records to see a starting forecast.</p>}
         </>
       )}
     </>

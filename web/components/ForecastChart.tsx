@@ -7,7 +7,8 @@ import { niceTicks } from "@/components/TrendChart";
 const HEIGHT = 300;
 const PAD = { top: 16, right: 16, bottom: 28, left: 52 };
 
-export type ForecastPoint = { date: string; actual?: number; expected?: number; lower?: number; upper?: number };
+/** `actual` is null on a past day without a record, `expected` when a day cannot be forecast. */
+export type ForecastPoint = { date: string; actual?: number | null; expected?: number | null; lower?: number; upper?: number };
 
 /** Past sales, then the forecast line with its shaded 90% range. */
 export function ForecastChart({ points, unit }: { points: ForecastPoint[]; unit: "day" | "week" }) {
@@ -27,15 +28,23 @@ export function ForecastChart({ points, unit }: { points: ForecastPoint[]; unit:
   const plot = Math.max(width - PAD.left - PAD.right, 50);
   const x = (i: number) => PAD.left + (i / last) * plot;
   const y = (v: number) => HEIGHT - PAD.bottom - (v / top) * (HEIGHT - PAD.top - PAD.bottom);
-  const path = (from: number, to: number, pick: (p: ForecastPoint) => number) =>
-    points.slice(from, to).map((p, i) => `${i ? "L" : "M"}${x(from + i).toFixed(1)},${y(pick(p)).toFixed(1)}`).join("");
+  // The line breaks at unknown days. "h0" makes a single day between two gaps visible as a dot.
+  const path = (from: number, to: number, pick: (p: ForecastPoint) => number | null) => {
+    let open = false;
+    return points.slice(from, to).map((p, i) => {
+      const v = pick(p), start = !open;
+      open = v !== null;
+      return v === null ? "" : `${start ? "M" : "L"}${x(from + i).toFixed(1)},${y(v).toFixed(1)}${start ? "h0" : ""}`;
+    }).join("");
+  };
   const future = points.slice(split);
   const ranged = future[0]?.lower !== undefined;
   const band = !ranged ? "" : `${path(split, last + 1, (p) => p.upper!)}${future.map((p, i) => `L${x(last - i).toFixed(1)},${y(future[future.length - 1 - i].lower!).toFixed(1)}`).join("")}Z`;
   const labels = Math.min(Math.max(Math.floor(plot / 110), 2), 7);
   const shown = active === null ? null : Math.min(active, last);
   const point = shown === null ? null : points[shown];
-  const value = point ? (point.actual ?? point.expected!) : 0;
+  const past = point?.actual !== undefined;
+  const value = (past ? point?.actual : point?.expected) ?? null;
 
   return (
     <>
@@ -75,11 +84,11 @@ export function ForecastChart({ points, unit }: { points: ForecastPoint[]; unit:
           <path d={path(0, split, (p) => p.actual!)} className="line actual" />
           <path d={path(split, last + 1, (p) => p.expected!)} className="line" />
           {shown !== null && <line x1={x(shown)} x2={x(shown)} y1={PAD.top} y2={y(0)} className="crosshair" />}
-          {shown !== null && <circle cx={x(shown)} cy={y(value)} r="4.5" className={point!.actual === undefined ? "dot" : "dot actual"} />}
+          {shown !== null && value !== null && <circle cx={x(shown)} cy={y(value)} r="4.5" className={past ? "dot actual" : "dot"} />}
         </svg>
         {point && (
           <div className="tooltip" role="status" style={{ left: Math.min(Math.max(x(shown!), 90), width - 90) }}>
-            <strong>{full(value, "units")} units {point.actual === undefined ? "expected" : "sold"}</strong>
+            <strong>{value === null ? (past ? "No record" : "Not known") : `${full(value, "units")} units ${past ? "sold" : "expected"}`}</strong>
             {point.lower !== undefined && <span>Range {full(point.lower!, "units")} to {full(point.upper!, "units")}</span>}
             <span>{unit === "week" ? "Week of " : ""}{formatDate(point.date)}</span>
           </div>

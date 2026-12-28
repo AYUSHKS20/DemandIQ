@@ -205,3 +205,19 @@ td .wrap, td.wrap { white-space: normal; display: inline-block; min-width: 260px
   .stacks li { grid-template-columns: 1fr 60px; }
   .stacks div { grid-column: 1 / -1; grid-row: 2; }
 }
+.primary { background: #6a4ce2; color: #fff; border: 1px solid #6a4ce2; border-radius: 8px; padding: 8px 16px; font-size: 14px; font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+.filters select[aria-invalid="true"] { border-color: var(--bad); }
+.filters.form select, .filters.form input { width: 100%; min-width: 0; }
+.filters.form.wide { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+.filters.inline { margin: 0; }
+.section-head { flex-wrap: wrap; gap: 8px 16px; }
+.checks { display: grid; gap: 8px; margin-top: 12px; font-size: 14px; }
+.checks li { display: grid; grid-template-columns: 80px 1fr; gap: 12px; }
+.checks b { font-weight: 550; }
+.checks b > span { display: inline-block; width: 1em; }
+.checks .pass { color: var(--good); }
+.checks .warn > span { color: #d99a14; }
+.checks .fail { color: var(--bad); }
+.notes { display: grid; gap: 8px; margin-top: 12px; font-size: 14px; }
+a.secondary { text-decoration: none; }

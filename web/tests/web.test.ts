@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { assessStock, classify, demandOver, demandSignal, LEVELS, serviceFactor, withinBudget } from "../lib/inventory.ts";
 import { checkSales, weekdayForecast, weekdayTest } from "../lib/upload.ts";
+import { findByName, mappingProblem } from "../lib/workspace.ts";
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const info = read("../data/inventory.json");
@@ -67,7 +68,7 @@ test("upload check reports bad rows and keeps good ones", () => {
   assert.equal(report.duplicates, 1);
   assert.equal(report.problems.reduce((t, p) => t + p.rows, 0), 4);
   assert.equal(report.missingDays, 2);
-  assert.deepEqual(report.daily.map((d) => d.units), [5, 0, 0, 3]);
+  assert.deepEqual(report.daily.map((d) => d.units), [5, null, null, 3]);
   assert.throws(() => checkSales("day,item\n1,2"), /Missing columns: date, product, store, units/);
   assert.throws(() => checkSales(""), /no data rows/);
 });
@@ -77,4 +78,26 @@ test("weekday forecast repeats a weekly pattern", () => {
   assert.deepEqual(weekdayForecast(units, 9), [1, 2, 3, 4, 5, 6, 7, 1, 2]);
   assert.equal(weekdayTest(units), 0);
   assert.equal(weekdayTest(units.slice(0, 40)), null);
+});
+
+test("days without a record are skipped, not counted as zero", () => {
+  const units = Array.from({ length: 70 }, (_, i) => (i % 7 === 6 ? null : (i % 7) + 1));
+  units[63] = null; // the latest first weekday is missing, so earlier ones are used
+  assert.deepEqual(weekdayForecast(units, 7), [1, 2, 3, 4, 5, 6, null]);
+  assert.equal(weekdayTest(units), 0);
+  assert.equal(weekdayTest(units.map((v, i) => (i >= 42 && i % 3 ? null : v))), null);
+});
+
+test("a file can be saved only when its columns are clear", () => {
+  const field = (key: string, required: boolean) => ({ key, label: key.toUpperCase(), required, column: null });
+  const fields = [field("date", true), field("units", true), field("price", false)];
+  assert.match(mappingProblem(fields, { date: "Day", units: "" }), /UNITS/);
+  assert.match(mappingProblem(fields, { date: "Day", units: "Qty", price: "Qty" }), /two fields/);
+  assert.equal(mappingProblem(fields, { date: "Day", units: "Qty", price: "" }), "");
+});
+
+test("dataset names match as the API matches them", () => {
+  const shop = { id: 1, name: "My Shop", source: "business" as const, versions: [] };
+  assert.equal(findByName([shop], "  my   shop "), shop);
+  assert.equal(findByName([shop], "my shop 2"), undefined);
 });

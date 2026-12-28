@@ -28,7 +28,9 @@ export function parseCsv(text: string): string[][] {
 export type Problem = { message: string; rows: number; example: string };
 export type Report = {
   rows: number; valid: number; products: number; stores: number; from: string; to: string;
-  problems: Problem[]; duplicates: number; missingDays: number; daily: { date: string; units: number }[];
+  problems: Problem[]; duplicates: number; missingDays: number;
+  /** One entry per day. A day without rows is null: unknown, not zero. */
+  daily: { date: string; units: number | null }[];
 };
 const DAY = 86_400_000;
 const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
@@ -84,26 +86,38 @@ export function checkSales(text: string): Report {
   for (const time of daily.keys()) { first = Math.min(first, time); last = Math.max(last, time); }
   const length = (last - first) / DAY + 1;
   if (length > 7500) throw new Error("Dates span more than 20 years. Check the date column.");
-  const series = Array.from({ length }, (_, i) => ({ date: iso(first + i * DAY), units: daily.get(first + i * DAY) ?? 0 }));
+  const series = Array.from({ length }, (_, i) => ({ date: iso(first + i * DAY), units: daily.get(first + i * DAY) ?? null }));
   return {
     rows: rows.length, valid, products: products.size, stores: stores.size, from: iso(first), to: iso(last),
     problems: [...problems.values()], duplicates, missingDays: length - daily.size, daily: series,
   };
 }
 
-/** Average of the last four same weekdays: a simple starting point, not the trained model. */
-export function weekdayForecast(units: number[], days: number): number[] {
-  return Array.from({ length: days }, (_, i) => {
-    const day = units.length - 7 + (i % 7);
-    return [0, 7, 14, 21].reduce((total, back) => total + units[day - back], 0) / 4;
+/**
+ * Average of the last four recorded sales on the same weekday: a simple starting point, not the
+ * trained model. Days without a record are skipped. A weekday that was never recorded stays null.
+ */
+export function weekdayForecast(units: (number | null)[], days: number): (number | null)[] {
+  const byWeekday = Array.from({ length: 7 }, (_, i) => {
+    const recent: number[] = [];
+    for (let day = units.length - 7 + i; day >= 0 && recent.length < 4; day -= 7) {
+      const value = units[day];
+      if (value !== null && value !== undefined) recent.push(value);
+    }
+    return recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : null;
   });
+  return Array.from({ length: days }, (_, i) => byWeekday[i % 7]);
 }
 
-/** Error on the last 28 days when forecast from the days before them. */
-export function weekdayTest(units: number[]): number | null {
+/** Error on the recorded days of the last 28, when forecast from the days before them. */
+export function weekdayTest(units: (number | null)[]): number | null {
   if (units.length < 56) return null;
-  const actual = units.slice(-28);
   const guess = weekdayForecast(units.slice(0, -28), 28);
-  const total = actual.reduce((a, b) => a + b, 0);
-  return total > 0 ? actual.reduce((t, value, i) => t + Math.abs(value - guess[i]), 0) / total : null;
+  let error = 0, total = 0, days = 0;
+  units.slice(-28).forEach((actual, i) => {
+    const expected = guess[i];
+    if (actual === null || expected === null) return;
+    error += Math.abs(actual - expected); total += actual; days++;
+  });
+  return days >= 14 && total > 0 ? error / total : null;
 }
